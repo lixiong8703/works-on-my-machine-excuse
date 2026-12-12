@@ -10,6 +10,17 @@
 // 4. Exact hour + exact person: 11:40, with the release manager watching.
 // 5. Relatability: never restarting the dev server because it works is the
 //    habit every reader recognises from their own green local test.
+//
+// R4 revision note (R3 P2 judgement, champion kept verbatim):
+// R3 flagged that "I restarted it and crashed" grammatically makes the
+// speaker, not the server, the thing that crashed. That is retained on
+// purpose: the subject slip is part of the punchline — he joins the
+// production failure instead of standing apart from it — and it reads
+// cleanly on the first pass. "It crashed in solidarity" would be tidier
+// grammar and a weaker joke. The guards below now pin each load-bearing
+// element separately so a future tidy-up cannot quietly remove the
+// stale-since-Tuesday difference, the 11:40 moment, the release manager
+// witness, or the solidarity ending while staying under the length cap.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 
@@ -25,19 +36,33 @@ if (chars < 1 || chars > 200) {
 if (line.trim().length === 0 || /[\r\n]/.test(line)) {
   throw new Error("entry must be one non-blank line");
 }
+// Pure ASCII keeps character count and UTF-8 byte count identical, so the
+// 166-character measurement cannot drift under a different counting rule.
+if (!/^[\x20-\x7e]+$/.test(line)) {
+  throw new Error("entry must stay printable ASCII");
+}
 
-// Element guard: the confession, the exact difference, the exact hour,
-// the watcher, and the punchline must all survive any future edit.
-for (const element of [
-  "It works on my machine because",
-  "haven't restarted my dev server since Tuesday",
-  "11:40",
-  "release manager watching",
-  "crashed in solidarity",
-]) {
+// Element guards, one per load-bearing beat, checked independently:
+// the verbatim excuse opening, the exact stale-process difference
+// (unrestarted since Tuesday), the exact hour (11:40), the exact person
+// watching (release manager), and the solidarity punchline.
+const requiredElements: ReadonlyArray<readonly [string, string]> = [
+  ["excuse opening", "It works on my machine because"],
+  ["stale dev server", "haven't restarted my dev server"],
+  ["stale since when", "since Tuesday"],
+  ["exact hour", "11:40"],
+  ["exact watcher", "release manager watching"],
+  ["punchline", "crashed in solidarity"],
+];
+for (const [beat, element] of requiredElements) {
   if (!line.includes(element)) {
-    throw new Error(`entry is missing required element: ${element}`);
+    throw new Error(`entry is missing ${beat}: ${element}`);
   }
+}
+// The hour must be a clock time in place ("at 11:40,"), not a stray number
+// that could survive while the witnessed-restart scene is edited away.
+if (!/; at \d{1,2}:\d{2}, with our release manager watching,/.test(line)) {
+  throw new Error("entry must keep the witnessed restart scene intact");
 }
 
 mkdirSync("/output", { recursive: true });
